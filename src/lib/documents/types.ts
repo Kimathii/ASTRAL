@@ -12,7 +12,16 @@ export type Json =
 export type ProfileRole = "manager" | "agent" | "admin" | "client";
 export type TemplateReviewStatus = "draft" | "pending_lawyer_review" | "approved";
 export type DocumentStatus = "draft" | "submitted" | "finalized";
+export type DocumentSource = "generated" | "uploaded";
 export type PartyType = "landlord" | "tenant" | "guarantor" | "client";
+export type FindingCategory =
+  | "completeness"
+  | "consistency"
+  | "formatting"
+  | "dates"
+  | "signatures";
+export type FindingSeverity = "high" | "medium" | "low" | "info";
+export type FindingDisposition = "open" | "confirmed" | "dismissed";
 
 export interface Profile {
   id: string;
@@ -76,10 +85,11 @@ export interface TemplateQuestion {
 // Named DocumentRecord to avoid colliding with the browser's global Document type.
 export interface DocumentRecord {
   id: string;
-  template_version_id: string;
+  template_version_id: string | null;
   owner_id: string;
   title: string;
   status: DocumentStatus;
+  source: DocumentSource;
   created_at: string;
   updated_at: string;
 }
@@ -99,4 +109,42 @@ export interface PartyDetail {
   data: Json;
   created_at: string;
   updated_at: string;
+}
+
+export interface DocumentFile {
+  id: string;
+  document_id: string;
+  file_name: string;
+  mime_type: string;
+  byte_size: number;
+  sha256: string;
+  storage_path: string;
+  page_count: number | null;
+  created_at: string;
+}
+
+export interface DocumentReview {
+  id: string;
+  document_id: string;
+  engine_version: string;
+  summary: string;
+  finding_count: number;
+  created_at: string;
+}
+
+export interface DocumentFinding {
+  id: string;
+  review_id: string;
+  rule_code: string;
+  category: FindingCategory;
+  severity: FindingSeverity;
+  title: string;
+  explanation: string;
+  evidence: string | null;
+  evidence_location: string | null;
+  suggestion: string;
+  disposition: FindingDisposition;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  created_at: string;
 }

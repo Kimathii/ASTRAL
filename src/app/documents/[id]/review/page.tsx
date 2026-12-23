@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { DocumentPreview } from "@/components/documents/DocumentPreview";
 import { FinalizeForm } from "@/components/documents/FinalizeForm";
 import { PageShell } from "@/components/documents/PageShell";
@@ -24,11 +24,15 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
 
   const document = await getDocument(supabase, id);
   if (!document) notFound();
+  if (document.source === "uploaded" || !document.template_version_id) {
+    redirect(`/documents/${id}`);
+  }
+  const versionId = document.template_version_id;
 
   const [questions, answers, schema] = await Promise.all([
-    getQuestions(supabase, document.template_version_id),
+    getQuestions(supabase, versionId),
     getAnswers(supabase, id),
-    getTemplateSchema(supabase, document.template_version_id),
+    getTemplateSchema(supabase, versionId),
   ]);
 
   const header = (
@@ -38,7 +42,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
       </Link>
       <div className="mt-2 flex items-center gap-3">
         <h1 className="text-2xl font-semibold text-navy">{document.title}</h1>
-        <StatusBadge status={document.status} />
+        <StatusBadge status={document.status} source={document.source} />
       </div>
     </>
   );
@@ -55,7 +59,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   }
 
   const steps = buildSteps(questions);
-  const resolved = resolveDocument(schema, answers, { reviewStatus: document.review_status });
+  const resolved = resolveDocument(schema, answers, {
+    reviewStatus: document.review_status ?? "draft",
+  });
   const errors = validateAnswers(steps, answers);
   const items = buildReviewItems(steps, errors, resolved.issues);
   const isDraft = document.status === "draft";
@@ -64,6 +70,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   return (
     <PageShell email={user.email ?? ""}>
       {header}
+      <div className="mt-3">
+        <a
+          href={`/documents/${id}/download`}
+          className="inline-block rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-ink hover:bg-mist"
+        >
+          Download Word copy
+        </a>
+      </div>
 
       {isDraft ? (
         <div className="mt-6 rounded-xl border border-line bg-white p-5">

@@ -81,8 +81,10 @@ export async function saveStepAction(
   if (document.status !== "draft") {
     return { message: "This document is finalized and can no longer be edited." };
   }
+  const versionId = document.template_version_id;
+  if (!versionId) return { message: "This document has no template to edit." };
 
-  const steps = buildSteps(await getQuestions(supabase, document.template_version_id));
+  const steps = buildSteps(await getQuestions(supabase, versionId));
   const step = steps[stepNumber - 1];
   if (!step) return { message: "That step does not exist." };
 
@@ -154,16 +156,20 @@ export async function finalizeDocumentAction(documentId: string): Promise<Finali
   const document = await getDocument(supabase, documentId);
   if (!document) return { error: "This document no longer exists." };
   if (document.status !== "draft") return { error: "This document is already finalized." };
+  const versionId = document.template_version_id;
+  if (!versionId) return { error: "This document has no template to finalize." };
 
   const [questions, answers, schema] = await Promise.all([
-    getQuestions(supabase, document.template_version_id),
+    getQuestions(supabase, versionId),
     getAnswers(supabase, documentId),
-    getTemplateSchema(supabase, document.template_version_id),
+    getTemplateSchema(supabase, versionId),
   ]);
   if (!schema) return { error: "This template cannot be shown, so the document cannot be finalized." };
 
   const errors = validateAnswers(buildSteps(questions), answers);
-  const resolved = resolveDocument(schema, answers, { reviewStatus: document.review_status });
+  const resolved = resolveDocument(schema, answers, {
+    reviewStatus: document.review_status ?? "draft",
+  });
   if (!canFinalize(errors, resolved.issues)) {
     return { error: "Some answers are missing or invalid. Fix them before finalizing." };
   }

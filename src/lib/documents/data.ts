@@ -7,7 +7,15 @@ import type { Answers, TemplateSchema } from "./engine/schema";
 import { answersFromRows, type AnswerRow } from "./questionnaire/answers";
 import { supabaseServer } from "./supabase/server";
 import { pickLatestOpenVersion, type VersionSummary } from "./templates";
-import type { DocumentRecord, TemplateQuestion, TemplateReviewStatus } from "./types";
+import type {
+  DocumentFile,
+  DocumentFinding,
+  DocumentRecord,
+  DocumentReview,
+  DocumentSource,
+  TemplateQuestion,
+  TemplateReviewStatus,
+} from "./types";
 
 // Every read here uses the session client, so row level security decides what
 // comes back. Nothing in this file uses the admin client.
@@ -36,19 +44,28 @@ export function isUuid(value: string): boolean {
 }
 
 export interface DocumentDetail extends DocumentRecord {
-  version: number;
-  review_status: TemplateReviewStatus;
-  template_name: string;
+  version: number | null;
+  review_status: TemplateReviewStatus | null;
+  template_name: string | null;
+  latest_review: Pick<DocumentReview, "id" | "summary" | "finding_count" | "created_at"> | null;
 }
 
 type One<T> = T | T[] | null;
 
+interface ReviewEmbed {
+  id: string;
+  summary: string;
+  finding_count: number;
+  created_at: string;
+}
+
 interface DocumentRow {
   id: string;
-  template_version_id: string;
+  template_version_id: string | null;
   owner_id: string;
   title: string;
   status: DocumentRecord["status"];
+  source: DocumentSource;
   created_at: string;
   updated_at: string;
   template_versions: One<{
@@ -56,10 +73,11 @@ interface DocumentRow {
     review_status: TemplateReviewStatus;
     document_templates: One<{ name: string }>;
   }>;
+  document_reviews: ReviewEmbed[] | null;
 }
 
 const DOCUMENT_SELECT =
-  "id, template_version_id, owner_id, title, status, created_at, updated_at, template_versions(version, review_status, document_templates(name))";
+  "id, template_version_id, owner_id, title, status, source, created_at, updated_at, template_versions(version, review_status, document_templates(name)), document_reviews(id, summary, finding_count, created_at)";
 
 function first<T>(value: One<T> | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
@@ -69,17 +87,22 @@ function first<T>(value: One<T> | undefined): T | null {
 function toDetail(row: DocumentRow): DocumentDetail {
   const version = first(row.template_versions);
   const template = version ? first(version.document_templates) : null;
+  const latestReview =
+    [...(row.document_reviews ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ??
+    null;
   return {
     id: row.id,
     template_version_id: row.template_version_id,
     owner_id: row.owner_id,
     title: row.title,
     status: row.status,
+    source: row.source,
     created_at: row.created_at,
     updated_at: row.updated_at,
-    version: version?.version ?? 0,
-    review_status: version?.review_status ?? "draft",
-    template_name: template?.name ?? "Template",
+    version: version?.version ?? null,
+    review_status: version?.review_status ?? null,
+    template_name: template?.name ?? null,
+    latest_review: latestReview,
   };
 }
 
@@ -116,6 +139,50 @@ export async function getAnswers(db: DbClient, documentId: string): Promise<Answ
     .eq("document_id", documentId);
   if (error) throw new Error("Could not load your answers.");
   return answersFromRows((data ?? []) as AnswerRow[]);
+}
+
+export async function getDocumentFile(
+  db: DbClient,
+  documentId: string
+): Promise<DocumentFile | null> {
+  if (!isUuid(documentId)) return null;
+  const { data, error } = await db
+    .from("document_files")
+    .select("*")
+    .eq("document_id", documentId)
+    .maybeSingle();
+  if (error) throw new Error("Could not load the uploaded file.");
+  return (data as DocumentFile | null) ?? null;
+}
+
+export async function getLatestReview(
+  db: DbClient,
+  documentId: string
+): Promise<DocumentReview | null> {
+  if (!isUuid(documentId)) return null;
+  const { data, error } = await db
+    .from("document_reviews")
+    .select("*")
+    .eq("document_id", documentId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("Could not load the document review.");
+  return (data as DocumentReview | null) ?? null;
+}
+
+export async function getDocumentFindings(
+  db: DbClient,
+  reviewId: string
+): Promise<DocumentFinding[]> {
+  const { data, error } = await db
+    .from("document_findings")
+    .select("*")
+    .eq("review_id", reviewId)
+    .order("created_at", { ascending: true })
+    .order("rule_code", { ascending: true });
+  if (error) throw new Error("Could not load the review findings.");
+  return (data ?? []) as DocumentFinding[];
 }
 
 /** The template content for a version, or null when what is stored is not a usable template. */

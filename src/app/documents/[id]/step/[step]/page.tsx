@@ -21,8 +21,10 @@ export default async function StepPage({
   const document = await getDocument(supabase, id);
   if (!document) notFound();
   if (document.status !== "draft") redirect(`/documents/${id}`);
+  const versionId = document.template_version_id;
+  if (!versionId) notFound();
 
-  const steps = buildSteps(await getQuestions(supabase, document.template_version_id));
+  const steps = buildSteps(await getQuestions(supabase, versionId));
   const step = steps[stepNumber - 1];
   if (!step) notFound();
 
