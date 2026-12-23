@@ -1,44 +1,66 @@
-import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/documents/supabase/server";
-import { signOutAction } from "@/lib/documents/supabase/actions";
+import Link from "next/link";
+import { PageShell } from "@/components/documents/PageShell";
+import { StatusBadge } from "@/components/documents/StatusBadge";
+import { DeleteDocumentButton } from "@/components/documents/DeleteDocumentButton";
+import { listDocuments, requireSession } from "@/lib/documents/data";
+import { formatShortDate } from "@/lib/documents/display";
+import { deleteDocumentAction } from "@/lib/documents/document-actions";
 
-// Placeholder home for the Documents module. It proves the whole chain works:
-// session cookie, the profile trigger, and row level security.
-export default async function DocumentsHome() {
-  const supabase = await supabaseServer();
-
-  // The proxy only does an optimistic check, so the page verifies the user itself.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/documents/signin");
-
-  // Filter by id: admins can read every profile, so an unfiltered single() would fail for them.
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
+export default async function DocumentsPage() {
+  const { supabase, user } = await requireSession();
+  const documents = await listDocuments(supabase);
 
   return (
-    <section className="mx-auto flex max-w-2xl flex-col gap-4 p-8">
-      <h1 className="text-2xl font-semibold text-navy">Documents</h1>
-      <div className="rounded-xl border border-line bg-white p-5 text-sm text-slate">
-        <p>
-          Signed in as <span className="font-medium text-ink">{user.email}</span>
-        </p>
-        <p className="mt-1">
-          Role: <span className="font-medium text-ink">{profile?.role ?? "unknown"}</span>
-        </p>
-      </div>
-      <form action={signOutAction}>
-        <button
-          type="submit"
+    <PageShell email={user.email ?? ""}>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold text-navy">Documents</h1>
+        <Link
+          href="/documents/new"
           className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white"
         >
-          Sign out
-        </button>
-      </form>
-    </section>
+          New document
+        </Link>
+      </div>
+
+      {documents.length === 0 ? (
+        <div className="mt-6 rounded-xl border border-line bg-white p-8 text-center">
+          <p className="text-sm text-slate">You have no documents yet.</p>
+          <Link href="/documents/new" className="mt-2 inline-block text-sm font-medium text-blue">
+            Create your first document
+          </Link>
+        </div>
+      ) : (
+        <ul className="mt-6 flex flex-col gap-3">
+          {documents.map((document) => (
+            <li
+              key={document.id}
+              className="flex items-center justify-between gap-4 rounded-xl border border-line bg-white p-4"
+            >
+              <div className="min-w-0">
+                <Link
+                  href={`/documents/${document.id}`}
+                  className="block truncate text-sm font-semibold text-navy hover:underline"
+                >
+                  {document.title}
+                </Link>
+                <p className="mt-1 text-xs text-slate">
+                  {document.template_name} (version {document.version}), updated{" "}
+                  {formatShortDate(document.updated_at)}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-4">
+                <StatusBadge status={document.status} />
+                <Link href={`/documents/${document.id}`} className="text-sm font-medium text-blue">
+                  {document.status === "draft" ? "Continue" : "Open"}
+                </Link>
+                {document.status === "draft" && (
+                  <DeleteDocumentButton action={deleteDocumentAction.bind(null, document.id)} />
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PageShell>
   );
 }

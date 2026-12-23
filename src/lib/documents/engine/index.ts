@@ -1,5 +1,6 @@
 export { resolveDocument, NOT_LEGAL_ADVICE_NOTICE } from "./resolver";
 export { applyFormat, formatNaira, nairaWords } from "./format";
+export { parseTemplateSchema } from "./parse";
 export type {
   Answers,
   Expr,
