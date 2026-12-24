@@ -30,6 +30,8 @@ export const CATEGORY_LABELS: Record<FindingCategory, string> = {
   formatting: "Formatting",
   dates: "Dates",
   signatures: "Signatures",
+  risk: "Potential risk",
+  clarity: "Clarity",
 };
 
 export const DISPOSITION_LABELS: Record<FindingDisposition, string> = {
@@ -50,6 +52,12 @@ export function formatFileSize(bytes: number): string {
   }
   const rounded = value >= 10 ? String(Math.round(value)) : value.toFixed(1).replace(/\.0$/, "");
   return `${rounded} ${units[unit]}`;
+}
+
+export function reviewEngineLabel(engineVersion: string): string {
+  if (engineVersion.includes("ai-tenancy-")) return "Basic checks + AI-assisted review";
+  if (engineVersion === "basic-checks-v1") return "Basic checks";
+  return engineVersion;
 }
 
 /** "24 Nov 2026". Returns an empty string for a value that is not a date. */

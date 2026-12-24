@@ -14,6 +14,12 @@ import {
 } from "./upload-validation";
 import { DocumentExtractionError, extractDocumentText } from "./extract";
 import { runBasicReview } from "./rules";
+import {
+  AI_TENANCY_ENGINE_VERSION,
+  AI_TENANCY_PROFILE_VERSION,
+  parseDocumentType,
+} from "./ai/profile";
+import { AiReviewError, isAiReviewConfigured, reviewWithAi } from "./ai/provider";
 
 export type UploadState = { error?: string } | null;
 export type FindingActionState = { error?: string } | null;
@@ -28,6 +34,7 @@ export async function uploadDocumentAction(
   formData: FormData
 ): Promise<UploadState> {
   const { supabase, user } = await requireSession();
+  const documentType = parseDocumentType(formData.get("document_type"));
 
   const rawTitle = formData.get("title");
   if (typeof rawTitle === "string" && rawTitle.trim().length > 200) {
@@ -113,14 +120,64 @@ export async function uploadDocumentAction(
     return { error: "Could not save the uploaded file details. Please try again." };
   }
 
-  const review = runBasicReview(extracted.text);
+  const basicReview = runBasicReview(extracted.text);
+  let aiFindings: typeof basicReview.findings = [];
+  let aiCompleted = false;
+  let aiModel: string | null = null;
+  let aiRejectedCount = 0;
+  let aiNote: string | null = null;
+
+  if (documentType === "tenancy") {
+    if (basicReview.findings.some((finding) => finding.ruleCode === "insufficient-readable-text")) {
+      aiNote = "AI-assisted review was skipped because there was not enough readable text.";
+    } else if (!isAiReviewConfigured()) {
+      aiNote = "AI-assisted review was not configured; only the basic checks were run.";
+    } else {
+      try {
+        const aiOutcome = await reviewWithAi({
+          title,
+          fileName,
+          pages: extracted.pages,
+          existingFindings: basicReview.findings,
+        });
+        aiFindings = aiOutcome.findings;
+        aiCompleted = true;
+        aiModel = aiOutcome.model;
+        aiRejectedCount = aiOutcome.rejectedCount;
+      } catch (error) {
+        const code = error instanceof AiReviewError ? error.code : "request_failed";
+        aiNote =
+          code === "document_too_long"
+            ? "AI-assisted review was skipped because the document is too long; only the basic checks were run."
+            : "AI-assisted review could not be completed; only the basic checks were saved.";
+      }
+    }
+  }
+
+  const findings = [...basicReview.findings, ...aiFindings];
+  const engineVersion = aiCompleted
+    ? `${basicReview.engineVersion}+${AI_TENANCY_ENGINE_VERSION}/${AI_TENANCY_PROFILE_VERSION}@${aiModel ?? "unknown-model"}`
+    : basicReview.engineVersion;
+  let summary = basicReview.summary;
+  if (aiCompleted) {
+    summary =
+      findings.length === 0
+        ? "Basic and AI-assisted review completed. No issues were detected by the checks that ran."
+        : `Basic and AI-assisted review completed with ${findings.length} potential ${findings.length === 1 ? "issue" : "issues"} to check.`;
+    if (aiRejectedCount > 0) {
+      summary += ` ${aiRejectedCount} AI ${aiRejectedCount === 1 ? "suggestion was" : "suggestions were"} discarded because the evidence could not be verified.`;
+    }
+  } else if (aiNote) {
+    summary = `${basicReview.summary} ${aiNote}`;
+  }
+
   const { data: reviewRow, error: reviewError } = await supabase
     .from("document_reviews")
     .insert({
       document_id: documentId,
-      engine_version: review.engineVersion,
-      summary: review.summary,
-      finding_count: review.findings.length,
+      engine_version: engineVersion,
+      summary,
+      finding_count: findings.length,
     })
     .select("id")
     .single();
@@ -130,9 +187,9 @@ export async function uploadDocumentAction(
     return { error: "The document was stored, but its basic review could not be saved. Please try again." };
   }
 
-  if (review.findings.length > 0) {
+  if (findings.length > 0) {
     const { error: findingsError } = await supabase.from("document_findings").insert(
-      review.findings.map((finding) => ({
+      findings.map((finding) => ({
         review_id: reviewRow.id,
         rule_code: finding.ruleCode,
         category: finding.category,

@@ -66,9 +66,13 @@ export default async function DocumentsPage() {
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
                 {document.latest_review && (
                   <span className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-slate">
+                    {document.latest_review.engine_version.includes("ai-tenancy-")
+                      ? "AI-assisted review"
+                      : "Basic check"}
+                    :{" "}
                     {document.latest_review.finding_count === 0
-                      ? "Basic check: no issues detected"
-                      : `Basic check: ${document.latest_review.finding_count} ${document.latest_review.finding_count === 1 ? "finding" : "findings"}`}
+                      ? "no issues detected"
+                      : `${document.latest_review.finding_count} ${document.latest_review.finding_count === 1 ? "finding" : "findings"}`}
                   </span>
                 )}
                 <StatusBadge status={document.status} source={document.source} />

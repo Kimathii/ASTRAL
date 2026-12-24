@@ -16,8 +16,17 @@ export class DocumentExtractionError extends Error {
   }
 }
 
-export interface ExtractedDocument {
+export interface ExtractedPage {
+  /** One-based PDF page number. DOCX text is not paginated without a layout engine, so it is null. */
+  pageNumber: number | null;
   text: string;
+}
+
+export interface ExtractedDocument {
+  /** All pages joined for the deterministic checks and the generated-document helpers. */
+  text: string;
+  /** Page-aware text for locating evidence precisely. */
+  pages: ExtractedPage[];
   pageCount: number | null;
 }
 
@@ -39,7 +48,7 @@ export async function extractDocumentText(
   buffer: Buffer,
   mimeType: SupportedDocumentMime
 ): Promise<ExtractedDocument> {
-  let text: string;
+  let pages: ExtractedPage[];
   let pageCount: number | null = null;
 
   if (mimeType === "application/pdf") {
@@ -55,8 +64,12 @@ export async function extractDocumentText(
         );
       }
       pageCount = pdf.numPages;
-      const extracted = await extractText(pdf, { mergePages: true });
-      text = String(extracted.text);
+      const extracted = await extractText(pdf, { mergePages: false });
+      const pageTexts = Array.isArray(extracted.text) ? extracted.text : [String(extracted.text)];
+      pages = pageTexts.map((pageText, index) => ({
+        pageNumber: index + 1,
+        text: normaliseExtractedText(String(pageText)),
+      }));
     } catch (error) {
       if (error instanceof DocumentExtractionError) throw error;
       throw new DocumentExtractionError("The PDF could not be read. It may be damaged or password-protected.");
@@ -72,19 +85,22 @@ export async function extractDocumentText(
   } else {
     try {
       const extracted = await mammoth.extractRawText({ buffer });
-      text = extracted.value;
+      pages = [{ pageNumber: null, text: normaliseExtractedText(extracted.value) }];
     } catch {
       throw new DocumentExtractionError("The Word document could not be read. It may be damaged.");
     }
   }
 
-  const normalised = normaliseExtractedText(text);
-  if (normalised.length > MAX_EXTRACTED_CHARACTERS) {
+  const text = pages
+    .map((page) => page.text)
+    .filter((pageText) => pageText !== "")
+    .join("\n\n");
+  if (text.length > MAX_EXTRACTED_CHARACTERS) {
     throw new DocumentExtractionError(
       "This document contains too much text for the basic review. Try a shorter document.",
       "text_too_long"
     );
   }
 
-  return { text: normalised, pageCount };
+  return { text, pages, pageCount };
 }

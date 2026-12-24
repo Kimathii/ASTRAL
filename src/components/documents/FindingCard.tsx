@@ -32,6 +32,7 @@ const DISPOSITION_STYLES: Record<DocumentFinding["disposition"], string> = {
 
 export function FindingCard({ finding, action }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
+  const isAiFinding = finding.rule_code.startsWith("ai.");
 
   return (
     <article className="rounded-xl border border-line bg-white p-5">
@@ -43,6 +44,13 @@ export function FindingCard({ finding, action }: Props) {
         </span>
         <span className="rounded-full bg-mist px-2.5 py-0.5 text-xs text-slate">
           {CATEGORY_LABELS[finding.category]}
+        </span>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+            isAiFinding ? "bg-blue/10 text-blue" : "bg-mist text-slate"
+          }`}
+        >
+          {isAiFinding ? "AI-assisted" : "Basic check"}
         </span>
         <span
           className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-medium ${DISPOSITION_STYLES[finding.disposition]}`}

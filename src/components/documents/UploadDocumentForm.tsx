@@ -6,9 +6,10 @@ import { UPLOAD_ACCEPT } from "@/lib/documents/upload-config";
 
 type Props = {
   action: (previous: UploadState, formData: FormData) => Promise<UploadState>;
+  aiConfigured: boolean;
 };
 
-export function UploadDocumentForm({ action }: Props) {
+export function UploadDocumentForm({ action, aiConfigured }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
   return (
     <form action={formAction} className="mt-6 rounded-xl border border-line bg-white p-6">
@@ -34,6 +35,23 @@ export function UploadDocumentForm({ action }: Props) {
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+          Document type
+          <select
+            name="document_type"
+            defaultValue="tenancy"
+            className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-blue/30"
+          >
+            <option value="tenancy">Residential tenancy agreement</option>
+            <option value="general">Other document</option>
+          </select>
+          <span className="text-xs font-normal text-slate">
+            {aiConfigured
+              ? "Tenancy agreements receive the basic checks plus AI-assisted clause review. Other documents receive the basic checks only."
+              : "AI-assisted clause review is not configured in this environment. Only the basic checks will run."}
+          </span>
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm font-medium text-ink">
           PDF or Word document
           <input
             name="file"
@@ -50,9 +68,13 @@ export function UploadDocumentForm({ action }: Props) {
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-xl text-xs leading-relaxed text-slate">
-          The original stays private to your account. This first review checks the extracted text for
-          unresolved placeholders, invalid or conflicting dates, signature wording and documents
-          with too little readable text. It is automated screening, not legal advice.
+          The original stays private to your account. Basic checks look for unresolved placeholders,
+          invalid or conflicting dates, signature wording and documents with too little readable
+          text. AI-assisted tenancy findings are draft review criteria and may be wrong. Both are
+          automated screening, not legal advice or a compliance certification.
+          {aiConfigured
+            ? " AI-assisted review sends the extracted text to the configured AI provider."
+            : ""}
         </p>
         <button
           type="submit"

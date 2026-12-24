@@ -19,7 +19,9 @@ export type FindingCategory =
   | "consistency"
   | "formatting"
   | "dates"
-  | "signatures";
+  | "signatures"
+  | "risk"
+  | "clarity";
 export type FindingSeverity = "high" | "medium" | "low" | "info";
 export type FindingDisposition = "open" | "confirmed" | "dismissed";
 

@@ -12,7 +12,7 @@ import {
   getQuestions,
   requireSession,
 } from "@/lib/documents/data";
-import { formatFileSize, formatShortDate } from "@/lib/documents/display";
+import { formatFileSize, formatShortDate, reviewEngineLabel } from "@/lib/documents/display";
 import { isAnswered } from "@/lib/documents/engine/values";
 import { setFindingDispositionAction } from "@/lib/documents/review/actions";
 import { buildSteps } from "@/lib/documents/questionnaire/steps";
@@ -49,6 +49,7 @@ export default async function DocumentOverviewPage({
     const openCount = findings.filter((finding) => finding.disposition === "open").length;
     const confirmedCount = findings.filter((finding) => finding.disposition === "confirmed").length;
     const dismissedCount = findings.filter((finding) => finding.disposition === "dismissed").length;
+    const hasAiReview = review?.engine_version.includes("ai-tenancy-") ?? false;
 
     return (
       <PageShell email={user.email ?? ""}>
@@ -100,7 +101,7 @@ export default async function DocumentOverviewPage({
               </p>
               <p className="mt-1 text-base font-semibold text-navy">{review.summary}</p>
               <p className="mt-1 text-xs text-slate">
-                {review.engine_version} · {formatShortDate(review.created_at)} ·{" "}
+                {reviewEngineLabel(review.engine_version)} · {formatShortDate(review.created_at)} ·{" "}
                 {findings.length} {findings.length === 1 ? "finding" : "findings"}
               </p>
               <div className="mt-4 flex flex-wrap gap-2 text-xs">
@@ -115,9 +116,11 @@ export default async function DocumentOverviewPage({
                 </span>
               </div>
               <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
-                This review checks text patterns only. It can miss issues and may flag things that
-                are fine. It does not certify legal compliance or replace advice from a qualified
-                lawyer.
+                {hasAiReview
+                  ? "This review combines text-pattern checks with AI-assisted suggestions against draft tenancy criteria that have not yet been approved by a qualified lawyer."
+                  : "This review checks text patterns only."}{" "}
+                It can miss issues and may flag things that are fine. It does not certify legal
+                compliance or replace advice from a qualified lawyer.
               </p>
             </section>
 

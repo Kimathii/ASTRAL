@@ -3,6 +3,7 @@ import { PageShell } from "@/components/documents/PageShell";
 import { UploadDocumentForm } from "@/components/documents/UploadDocumentForm";
 import { requireSession } from "@/lib/documents/data";
 import { uploadDocumentAction } from "@/lib/documents/review/actions";
+import { isAiReviewConfigured } from "@/lib/documents/review/ai/provider";
 
 export default async function UploadDocumentPage() {
   const { user } = await requireSession();
@@ -16,7 +17,7 @@ export default async function UploadDocumentPage() {
       <p className="mt-1 text-sm text-slate">
         Add a PDF or Word document to your private library and run the basic document check.
       </p>
-      <UploadDocumentForm action={uploadDocumentAction} />
+      <UploadDocumentForm action={uploadDocumentAction} aiConfigured={isAiReviewConfigured()} />
     </PageShell>
   );
 }

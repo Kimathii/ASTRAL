@@ -47,7 +47,10 @@ export interface DocumentDetail extends DocumentRecord {
   version: number | null;
   review_status: TemplateReviewStatus | null;
   template_name: string | null;
-  latest_review: Pick<DocumentReview, "id" | "summary" | "finding_count" | "created_at"> | null;
+  latest_review: Pick<
+    DocumentReview,
+    "id" | "summary" | "finding_count" | "created_at" | "engine_version"
+  > | null;
 }
 
 type One<T> = T | T[] | null;
@@ -57,6 +60,7 @@ interface ReviewEmbed {
   summary: string;
   finding_count: number;
   created_at: string;
+  engine_version: string;
 }
 
 interface DocumentRow {
@@ -77,7 +81,7 @@ interface DocumentRow {
 }
 
 const DOCUMENT_SELECT =
-  "id, template_version_id, owner_id, title, status, source, created_at, updated_at, template_versions(version, review_status, document_templates(name)), document_reviews(id, summary, finding_count, created_at)";
+  "id, template_version_id, owner_id, title, status, source, created_at, updated_at, template_versions(version, review_status, document_templates(name)), document_reviews(id, summary, finding_count, created_at, engine_version)";
 
 function first<T>(value: One<T> | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
