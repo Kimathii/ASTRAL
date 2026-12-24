@@ -38,19 +38,25 @@ export function PublicHeader() {
         </Link>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate">
-          <a href="/#workflow" className="transition hover:text-blue">
+        <nav className="hidden xl:flex items-center gap-6 xl:gap-8 text-sm font-medium text-slate">
+          <Link href="/#workflow" className="transition hover:text-blue">
             Transaction Workflow
-          </a>
-          <a href="/#passports" className="transition hover:text-blue">
+          </Link>
+          <Link href="/#passports" className="transition hover:text-blue">
             Property Passports
-          </a>
-          <a href="/#collaboration" className="transition hover:text-blue">
+          </Link>
+          <Link href="/#collaboration" className="transition hover:text-blue">
             Commission Protection
-          </a>
-          <a href="/#network" className="transition hover:text-blue">
+          </Link>
+          <Link href="/#network" className="transition hover:text-blue">
             Network Pilot
-          </a>
+          </Link>
+          <Link
+            href="/documents"
+            className="rounded-lg bg-ice px-3 py-1.5 font-semibold text-blue transition hover:bg-blue hover:text-white"
+          >
+            Documents
+          </Link>
         </nav>
 
         {/* Right CTA & Portal Dropdown */}
@@ -128,7 +134,7 @@ export function PublicHeader() {
 
                 <div className="mt-2 border-t border-line px-3 py-2 bg-mist/60 rounded-b-xl">
                   <p className="text-[11px] text-slate">
-                    Looking for an agent's direct list?{" "}
+                     Looking for an agent&apos;s direct list?{" "}
                     <Link href="/#agents" onClick={() => setDropdownOpen(false)} className="text-blue font-semibold hover:underline">
                       See catalogues
                     </Link>
@@ -141,7 +147,7 @@ export function PublicHeader() {
           {/* Mobile hamburger */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate hover:text-ink hover:bg-mist"
+            className="xl:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate hover:text-ink hover:bg-mist"
             aria-label="Toggle navigation menu"
           >
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -157,35 +163,42 @@ export function PublicHeader() {
 
       {/* Mobile nav drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-line bg-white px-4 py-4 space-y-3">
-          <a
-            href="/#properties"
+        <div className="xl:hidden border-t border-line bg-white px-4 py-4 space-y-3">
+          <Link
+            href="/#workflow"
             onClick={() => setMobileMenuOpen(false)}
             className="block text-sm font-medium text-slate hover:text-blue"
           >
-            Explore Properties
-          </a>
-          <a
-            href="/#agents"
+            Transaction Workflow
+          </Link>
+          <Link
+            href="/#passports"
             onClick={() => setMobileMenuOpen(false)}
             className="block text-sm font-medium text-slate hover:text-blue"
           >
-            Featured Agents
-          </a>
-          <a
-            href="/#how-it-works"
+            Property Passports
+          </Link>
+          <Link
+            href="/#collaboration"
             onClick={() => setMobileMenuOpen(false)}
             className="block text-sm font-medium text-slate hover:text-blue"
           >
-            How It Works
-          </a>
-          <a
-            href="/#why-astral"
+            Commission Protection
+          </Link>
+          <Link
+            href="/#network"
             onClick={() => setMobileMenuOpen(false)}
             className="block text-sm font-medium text-slate hover:text-blue"
           >
-            Why Astral
-          </a>
+            Network Pilot
+          </Link>
+          <Link
+            href="/documents"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-semibold text-blue hover:text-navy"
+          >
+            Documents
+          </Link>
         </div>
       )}
     </header>
