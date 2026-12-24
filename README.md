@@ -23,22 +23,33 @@ legal side of a deal. The repository contains two tracks:
 - A completed generated document can be previewed and downloaded as an editable
   Word (`.docx`) copy.
 
-### Review v1
+### Review
 
 - Upload a text-based PDF or DOCX (up to 10 MB, PDF up to 50 pages).
 - The original is stored privately in the `documents` Supabase Storage bucket and
   is downloadable only by its owner.
-- Plain text is extracted and checked for unresolved placeholders, invalid dates,
+- Page-aware text is extracted and checked for unresolved placeholders, invalid dates,
   reversed start/end dates, missing signature wording in signable documents and
   documents with too little readable text.
+- When **Residential tenancy agreement** is selected and `OPENAI_API_KEY` is set, an
+  AI-assisted pass also looks for missing core terms, conflicts, ambiguous
+  obligations, potentially one-sided terms and broken cross-references.
+- AI output is requested as strict JSON and validated locally before storage. Every
+  AI finding must quote text that actually exists in one supplied page; findings
+  with unverifiable evidence are discarded. The reviewer does not see raw model
+  output.
 - Each review and its findings are saved. Findings show evidence and a suggested
   next step, and the owner can confirm or dismiss each one.
 - The review deliberately says it identifies potential issues; it does not certify
   legal compliance and does not replace a qualified lawyer.
 
-This first review engine is deterministic text screening (`basic-checks-v1`). It
-does not yet send documents to an AI model, perform OCR on image-only scans, review
-arbitrary clause meaning, or support sharing, approvals and e-signature.
+The deterministic engine is `basic-checks-v1`. The optional AI pass is
+`ai-tenancy-v1`; its criteria are a draft tenancy checklist (`tenancy-draft-v1`),
+not lawyer-approved legal content. With no `OPENAI_API_KEY`, tenancy uploads still
+run basic checks and the saved review says AI review was not configured. The
+provider defaults to the OpenAI Responses API; set `AI_REVIEW_MODEL` and
+`AI_REVIEW_BASE_URL` to override the model or endpoint. Image-only scans still need
+OCR, and sharing, approvals and e-signature are not part of this slice.
 
 ## Run locally
 
@@ -53,10 +64,11 @@ the SQL migrations in order using the Supabase CLI or SQL editor:
 1. `supabase/migrations/20261113120000_documents_foundation.sql`
 2. `supabase/migrations/20261124120000_questionnaire_support.sql`
 3. `supabase/migrations/20261224000000_document_review.sql`
+4. `supabase/migrations/20261224120000_ai_review_findings.sql`
 
-The third migration creates the private `documents` Storage bucket and needs to be
-applied before using uploads or the updated document list. To exercise Create with
-the sample template, promote one account to `admin` and run
+The third migration creates the private `documents` Storage bucket; the fourth adds
+the finding categories used by AI-assisted review. To exercise Create with the
+sample template, promote one account to `admin` and run
 `supabase/scripts/test_template_seed.sql`. That seeded tenancy agreement is test
 content, not a lawyer-approved production contract.
 
