@@ -66,7 +66,7 @@ export default async function DocumentOverviewPage({
         </div>
         <p className="mt-1 text-sm text-slate">
           {file
-            ? `${file.file_name}${file.page_count ? ` · ${file.page_count} pages` : ""} · ${formatFileSize(file.byte_size)}`
+            ? `${file.file_name}${file.page_count ? ` · ${file.page_count} ${file.page_count === 1 ? "page" : "pages"}` : ""} · ${formatFileSize(file.byte_size)}`
             : "Uploaded document"}
         </p>
         <p className="mt-1 text-xs text-slate">Uploaded {formatShortDate(document.created_at)}</p>
