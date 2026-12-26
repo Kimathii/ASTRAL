@@ -5,6 +5,13 @@ import { supabaseServer } from "@/lib/documents/supabase/server";
 
 export type AuthState = { error?: string; message?: string } | null;
 
+function readableAuthError(message: string): string {
+  if (/fetch failed|network|timed out|timeout|ENOTFOUND|ECONN|EAI_AGAIN/i.test(message)) {
+    return "We could not reach Supabase. Check your internet connection and try again.";
+  }
+  return message;
+}
+
 function readCredentials(formData: FormData): { email: string; password: string } | null {
   const email = formData.get("email");
   const password = formData.get("password");
@@ -19,7 +26,7 @@ export async function signInAction(_prev: AuthState, formData: FormData): Promis
   if (!creds) return { error: "Enter your email and password." };
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signInWithPassword(creds);
-  if (error) return { error: error.message };
+  if (error) return { error: readableAuthError(error.message) };
   redirect("/documents");
 }
 
@@ -29,7 +36,7 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
   if (creds.password.length < 8) return { error: "Use a password of at least 8 characters." };
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.signUp(creds);
-  if (error) return { error: error.message };
+  if (error) return { error: readableAuthError(error.message) };
   return { message: "Check your email for a confirmation link." };
 }
 
