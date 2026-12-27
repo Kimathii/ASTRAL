@@ -6,6 +6,7 @@ const PUBLIC_PATHS = [
   "/documents/signin",
   "/documents/signup",
   "/documents/auth/confirm",
+  "/documents/auth/callback",
 ];
 
 // Next.js 16 proxy. This is an optimistic check and session refresh only.

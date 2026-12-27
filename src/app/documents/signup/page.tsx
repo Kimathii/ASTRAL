@@ -1,31 +1,38 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/documents/supabase/server";
-import { signUpAction } from "@/lib/documents/supabase/actions";
 import { AuthForm } from "@/components/documents/AuthForm";
+import { AuthLayout } from "@/components/documents/AuthLayout";
+import { getEnabledAuthProviders } from "@/lib/documents/auth-providers";
+import { signUpAction } from "@/lib/documents/supabase/actions";
+import { supabaseServer } from "@/lib/documents/supabase/server";
 
 export default async function SignUpPage() {
   const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ data: { user } }, providers] = await Promise.all([
+    supabase.auth.getUser(),
+    getEnabledAuthProviders(),
+  ]);
   if (user) redirect("/documents");
 
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-4 p-8">
-      <h1 className="text-2xl font-semibold text-navy">Sign up</h1>
+    <AuthLayout
+      eyebrow="Documents workspace"
+      title="Create your account"
+      description="Use your email to set up access to the Documents workspace."
+    >
       <AuthForm
         action={signUpAction}
-        submitLabel="Sign up"
+        submitLabel="Create account"
         pendingLabel="Creating account..."
         autoComplete="new-password"
+        googleEnabled={providers.google}
       />
-      <p className="text-sm text-slate">
+      <p className="mt-6 text-center text-sm text-slate">
         Already have an account?{" "}
-        <Link href="/documents/signin" className="text-blue">
+        <Link href="/documents/signin" className="font-semibold text-blue hover:underline">
           Sign in
         </Link>
       </p>
-    </section>
+    </AuthLayout>
   );
 }

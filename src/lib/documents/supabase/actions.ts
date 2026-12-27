@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/documents/supabase/server";
 
 export type AuthState = { error?: string; message?: string } | null;
@@ -44,4 +45,27 @@ export async function signOutAction(): Promise<void> {
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
   redirect("/documents/signin");
+}
+
+/**
+ * Starts the Supabase Google OAuth flow. The button is only shown when the
+ * provider is enabled in Supabase Auth.
+ */
+export async function signInWithGoogleAction(): Promise<void> {
+  const supabase = await supabaseServer();
+  const requestHeaders = await headers();
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
+  const requestOrigin = requestHeaders.get("origin");
+  const host = requestHeaders.get("host");
+  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
+  const origin = configuredSiteUrl ?? requestOrigin ?? (host ? `${protocol}://${host}` : null);
+
+  if (!origin) redirect("/documents/signin?error=google_failed");
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/documents/auth/callback` },
+  });
+  if (error || !data.url) redirect("/documents/signin?error=google_failed");
+  redirect(data.url);
 }
