@@ -132,6 +132,9 @@ export interface AiOutputValidation {
   rejectedCount: number;
 }
 
+const PLACEHOLDER_MARKERS =
+  /\[\[[^\]\n]{1,100}\]\]|\{\{[^{}\n]{1,100}\}\}|\b(?:TBD|TBA)\b|\bto be (?:confirmed|determined|advised|provided)\b|\[(?:insert|add|specify|name|date|amount|address|tenant|landlord)[^\]\n]{0,70}\]/i;
+
 /**
  * Validates model output against the local schema and, more importantly, against
  * the actual document text. A finding is accepted only if its quoted evidence is
@@ -149,11 +152,13 @@ export function validateAndMapAiOutput(
     throw new AiReviewOutputError("The AI review returned more findings than requested.");
   }
 
-  const seenEvidence = new Set(
-    existingFindings
-      .map((finding) => finding.evidence)
-      .filter((evidence): evidence is string => evidence !== null)
-      .map(normaliseForMatch)
+  const existingEvidence = existingFindings
+    .map((finding) => finding.evidence)
+    .filter((evidence): evidence is string => evidence !== null)
+    .map(normaliseForMatch);
+  const seenEvidence = new Set(existingEvidence);
+  const hasPlaceholderBaseline = existingFindings.some(
+    (finding) => finding.ruleCode === "unresolved-placeholder"
   );
   const findings: NewFinding[] = [];
   let rejectedCount = 0;
@@ -199,7 +204,11 @@ export function validateAndMapAiOutput(
     }
 
     const evidenceKey = normaliseForMatch(evidence);
-    if (seenEvidence.has(evidenceKey)) {
+    const overlapsExisting = existingEvidence.some(
+      (existing) => evidenceKey.includes(existing) || existing.includes(evidenceKey)
+    );
+    const repeatsPlaceholder = hasPlaceholderBaseline && PLACEHOLDER_MARKERS.test(evidence);
+    if (seenEvidence.has(evidenceKey) || overlapsExisting || repeatsPlaceholder) {
       rejectedCount += 1;
       continue;
     }

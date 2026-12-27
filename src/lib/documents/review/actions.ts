@@ -123,6 +123,7 @@ export async function uploadDocumentAction(
   const basicReview = runBasicReview(extracted.text);
   let aiFindings: typeof basicReview.findings = [];
   let aiCompleted = false;
+  let aiProvider: string | null = null;
   let aiModel: string | null = null;
   let aiRejectedCount = 0;
   let aiNote: string | null = null;
@@ -142,6 +143,7 @@ export async function uploadDocumentAction(
         });
         aiFindings = aiOutcome.findings;
         aiCompleted = true;
+        aiProvider = aiOutcome.provider;
         aiModel = aiOutcome.model;
         aiRejectedCount = aiOutcome.rejectedCount;
       } catch (error) {
@@ -156,7 +158,7 @@ export async function uploadDocumentAction(
 
   const findings = [...basicReview.findings, ...aiFindings];
   const engineVersion = aiCompleted
-    ? `${basicReview.engineVersion}+${AI_TENANCY_ENGINE_VERSION}/${AI_TENANCY_PROFILE_VERSION}@${aiModel ?? "unknown-model"}`
+    ? `${basicReview.engineVersion}+${AI_TENANCY_ENGINE_VERSION}/${AI_TENANCY_PROFILE_VERSION}@${aiProvider ?? "unknown-provider"}:${aiModel ?? "unknown-model"}`
     : basicReview.engineVersion;
   let summary = basicReview.summary;
   if (aiCompleted) {
@@ -165,7 +167,10 @@ export async function uploadDocumentAction(
         ? "Basic and AI-assisted review completed. No issues were detected by the checks that ran."
         : `Basic and AI-assisted review completed with ${findings.length} potential ${findings.length === 1 ? "issue" : "issues"} to check.`;
     if (aiRejectedCount > 0) {
-      summary += ` ${aiRejectedCount} AI ${aiRejectedCount === 1 ? "suggestion was" : "suggestions were"} discarded because the evidence could not be verified.`;
+      summary +=
+        aiRejectedCount === 1
+          ? " 1 AI suggestion was discarded because its evidence could not be verified or it repeated an existing finding."
+          : ` ${aiRejectedCount} AI suggestions were discarded because their evidence could not be verified or they repeated existing findings.`;
     }
   } else if (aiNote) {
     summary = `${basicReview.summary} ${aiNote}`;

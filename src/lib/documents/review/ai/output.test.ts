@@ -154,6 +154,47 @@ describe("validateAndMapAiOutput", () => {
     expect(result.rejectedCount).toBe(1);
   });
 
+  it("rejects an AI finding that repeats a deterministic placeholder issue", () => {
+    const result = validateAndMapAiOutput(
+      {
+        findings: [
+          aiFinding({
+            code: "conflicting_terms",
+            category: "dates",
+            evidence: "Tenant placeholder {{tenant_name}} is still present.",
+            evidence_page: 1,
+          }),
+        ],
+      },
+      pages,
+      existing
+    );
+    expect(result.findings).toEqual([]);
+    expect(result.rejectedCount).toBe(1);
+  });
+
+  it("rejects an AI finding whose quote is already covered by a deterministic quote", () => {
+    const dateBaseline: NewFinding[] = [
+      {
+        ruleCode: "date-range-order",
+        category: "dates",
+        severity: "high",
+        title: "End date is not after the start date",
+        explanation: "The dates conflict.",
+        evidence: "The Landlord may enter the premises",
+        evidenceLocation: "Dates joined by a start/end phrase",
+        suggestion: "Check the dates.",
+      },
+    ];
+    const result = validateAndMapAiOutput(
+      { findings: [aiFinding()] },
+      pages,
+      dateBaseline
+    );
+    expect(result.findings).toEqual([]);
+    expect(result.rejectedCount).toBe(1);
+  });
+
   it("accepts an unpaginated DOCX quote with evidence_page 0", () => {
     const docxPages: ExtractedPage[] = [
       { pageNumber: null, text: "Clause 3: The Tenant shall not sublet the premises." },

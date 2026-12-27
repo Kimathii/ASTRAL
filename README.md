@@ -31,9 +31,9 @@ legal side of a deal. The repository contains two tracks:
 - Page-aware text is extracted and checked for unresolved placeholders, invalid dates,
   reversed start/end dates, missing signature wording in signable documents and
   documents with too little readable text.
-- When **Residential tenancy agreement** is selected and `OPENAI_API_KEY` is set, an
-  AI-assisted pass also looks for missing core terms, conflicts, ambiguous
-  obligations, potentially one-sided terms and broken cross-references.
+- When **Residential tenancy agreement** is selected and an AI provider is
+  configured, an AI-assisted pass also looks for missing core terms, conflicts,
+  ambiguous obligations, potentially one-sided terms and broken cross-references.
 - AI output is requested as strict JSON and validated locally before storage. Every
   AI finding must quote text that actually exists in one supplied page; findings
   with unverifiable evidence are discarded. The reviewer does not see raw model
@@ -45,11 +45,14 @@ legal side of a deal. The repository contains two tracks:
 
 The deterministic engine is `basic-checks-v1`. The optional AI pass is
 `ai-tenancy-v1`; its criteria are a draft tenancy checklist (`tenancy-draft-v1`),
-not lawyer-approved legal content. With no `OPENAI_API_KEY`, tenancy uploads still
-run basic checks and the saved review says AI review was not configured. The
-provider defaults to the OpenAI Responses API; set `AI_REVIEW_MODEL` and
-`AI_REVIEW_BASE_URL` to override the model or endpoint. Image-only scans still need
-OCR, and sharing, approvals and e-signature are not part of this slice.
+not lawyer-approved legal content. Cloudflare Workers AI is the preferred
+provider, configured through `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_AI_MODEL` (default `@cf/openai/gpt-oss-20b`). It is called through the
+Workers AI REST API with JSON-schema output. If Cloudflare is not configured, the
+older OpenAI Responses adapter is used only when `OPENAI_API_KEY` is set. With no
+provider configured, tenancy uploads still run basic checks and the saved review
+says AI review was not configured. Image-only scans still need OCR, and sharing,
+approvals and e-signature are not part of this slice.
 
 ## Run locally
 
