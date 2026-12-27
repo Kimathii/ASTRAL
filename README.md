@@ -54,6 +54,21 @@ provider configured, tenancy uploads still run basic checks and the saved review
 says AI review was not configured. Image-only scans still need OCR, and sharing,
 approvals and e-signature are not part of this slice.
 
+- If the AI pass is skipped or fails transiently, its document page shows
+  **Retry AI-assisted review**. The retry re-reads the private original and saves
+  a new combined review; the original file does not need to be uploaded again.
+
+### Google sign-in
+
+The auth screens show **Continue with Google** only when Supabase reports that the
+Google provider is enabled. To enable it, create a Google OAuth client, add the
+Supabase callback URL (`https://<project-ref>.supabase.co/auth/v1/callback`) as an
+authorized redirect URI, then enable Google under Supabase Authentication →
+Providers with the client ID and secret. Add
+`<NEXT_PUBLIC_SITE_URL>/documents/auth/callback` to the Supabase redirect URLs.
+Set `NEXT_PUBLIC_SITE_URL` to the app's public origin. Google client credentials
+live in Supabase, not in this app's environment file.
+
 ## Run locally
 
 ```bash
