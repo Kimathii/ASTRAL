@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { RetryAiReviewState } from "@/lib/documents/review/actions";
+import { ReviewThinkingIndicator } from "./ReviewThinkingIndicator";
 
 type Props = {
   action: () => Promise<RetryAiReviewState>;
@@ -22,6 +23,12 @@ export function RetryAiReviewButton({ action }: Props) {
         <p role="alert" className="text-xs text-red-700">
           {state.error}
         </p>
+      )}
+      {pending && (
+        <ReviewThinkingIndicator
+          title="AI is reviewing your document"
+          detail="Re-running the tenancy review and checking each suggested quote. Please keep this page open."
+        />
       )}
     </form>
   );

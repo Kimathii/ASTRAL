@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { UploadState } from "@/lib/documents/review/actions";
 import { UPLOAD_ACCEPT } from "@/lib/documents/upload-config";
+import { ReviewThinkingIndicator } from "./ReviewThinkingIndicator";
 
 type Props = {
   action: (previous: UploadState, formData: FormData) => Promise<UploadState>;
@@ -11,8 +12,15 @@ type Props = {
 
 export function UploadDocumentForm({ action, aiConfigured }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
+  const [documentType, setDocumentType] = useState<"tenancy" | "general">("tenancy");
+  const aiWillRun = documentType === "tenancy" && aiConfigured;
+
   return (
-    <form action={formAction} className="mt-6 rounded-xl border border-line bg-white p-6">
+    <form
+      action={formAction}
+      aria-busy={pending}
+      className="mt-6 rounded-xl border border-line bg-white p-6"
+    >
       {state?.error && (
         <p
           role="alert"
@@ -24,7 +32,9 @@ export function UploadDocumentForm({ action, aiConfigured }: Props) {
 
       <div className="flex flex-col gap-5">
         <label className="flex flex-col gap-1 text-sm font-medium text-ink">
-          Document title <span className="font-normal text-slate">(optional)</span>
+          <span>
+            Document title <span className="font-normal text-slate">(optional)</span>
+          </span>
           <input
             name="title"
             type="text"
@@ -38,7 +48,9 @@ export function UploadDocumentForm({ action, aiConfigured }: Props) {
           Document type
           <select
             name="document_type"
-            defaultValue="tenancy"
+            value={documentType}
+            onChange={(event) => setDocumentType(event.target.value as "tenancy" | "general")}
+            disabled={pending}
             className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-normal text-ink focus:outline-none focus:ring-2 focus:ring-blue/30"
           >
             <option value="tenancy">Residential tenancy agreement</option>
@@ -81,9 +93,19 @@ export function UploadDocumentForm({ action, aiConfigured }: Props) {
           disabled={pending}
           className="shrink-0 rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
         >
-          {pending ? "Uploading and checking..." : "Upload and check"}
+          {pending ? "Uploading..." : "Upload and check"}
         </button>
       </div>
+      {pending && (
+        <ReviewThinkingIndicator
+          title={aiWillRun ? "AI is reviewing your document" : "Checking your document"}
+          detail={
+            aiWillRun
+              ? "Reading clauses, checking evidence and preparing findings. Please keep this page open."
+              : "Extracting the text and running the basic checks. Please keep this page open."
+          }
+        />
+      )}
     </form>
   );
 }
