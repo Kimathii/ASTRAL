@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FindingCard } from "@/components/documents/FindingCard";
 import { PageShell } from "@/components/documents/PageShell";
+import { RetryAiReviewButton } from "@/components/documents/RetryAiReviewButton";
 import { StatusBadge } from "@/components/documents/StatusBadge";
 import {
   getAnswers,
@@ -14,7 +15,11 @@ import {
 } from "@/lib/documents/data";
 import { formatFileSize, formatShortDate, reviewEngineLabel } from "@/lib/documents/display";
 import { isAnswered } from "@/lib/documents/engine/values";
-import { setFindingDispositionAction } from "@/lib/documents/review/actions";
+import {
+  retryAiReviewAction,
+  setFindingDispositionAction,
+} from "@/lib/documents/review/actions";
+import { aiReviewCanBeRetried } from "@/lib/documents/review/run";
 import { buildSteps } from "@/lib/documents/questionnaire/steps";
 import { validateAnswers } from "@/lib/documents/questionnaire/validate";
 import type { FindingSeverity } from "@/lib/documents/types";
@@ -50,6 +55,7 @@ export default async function DocumentOverviewPage({
     const confirmedCount = findings.filter((finding) => finding.disposition === "confirmed").length;
     const dismissedCount = findings.filter((finding) => finding.disposition === "dismissed").length;
     const hasAiReview = review?.engine_version.includes("ai-tenancy-") ?? false;
+    const canRetryAiReview = Boolean(review && file && aiReviewCanBeRetried(review.summary));
 
     return (
       <PageShell email={user.email ?? ""}>
@@ -122,6 +128,9 @@ export default async function DocumentOverviewPage({
                 It can miss issues and may flag things that are fine. It does not certify legal
                 compliance or replace advice from a qualified lawyer.
               </p>
+              {canRetryAiReview && (
+                <RetryAiReviewButton action={retryAiReviewAction.bind(null, id)} />
+              )}
             </section>
 
             <section className="mt-6">

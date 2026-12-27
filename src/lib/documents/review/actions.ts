@@ -3,8 +3,19 @@
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isUuid, requireSession } from "../data";
-import { DOCUMENT_BUCKET } from "../upload-config";
+import {
+  getDocument,
+  getDocumentFile,
+  getLatestReview,
+  isUuid,
+  requireSession,
+} from "../data";
+import {
+  DOCUMENT_BUCKET,
+  DOCX_MIME,
+  PDF_MIME,
+  type SupportedDocumentMime,
+} from "../upload-config";
 import type { FindingDisposition } from "../types";
 import {
   chooseDocumentTitle,
@@ -13,16 +24,13 @@ import {
   uploadSizeError,
 } from "./upload-validation";
 import { DocumentExtractionError, extractDocumentText } from "./extract";
-import { runBasicReview } from "./rules";
-import {
-  AI_TENANCY_ENGINE_VERSION,
-  AI_TENANCY_PROFILE_VERSION,
-  parseDocumentType,
-} from "./ai/profile";
-import { AiReviewError, isAiReviewConfigured, reviewWithAi } from "./ai/provider";
+import { parseDocumentType } from "./ai/profile";
+import { isAiReviewConfigured } from "./ai/provider";
+import { aiReviewCanBeRetried, buildDocumentReview } from "./run";
 
 export type UploadState = { error?: string } | null;
 export type FindingActionState = { error?: string } | null;
+export type RetryAiReviewState = { error?: string } | null;
 
 /**
  * Stores a private uploaded original, extracts its text, runs the basic review
@@ -120,68 +128,21 @@ export async function uploadDocumentAction(
     return { error: "Could not save the uploaded file details. Please try again." };
   }
 
-  const basicReview = runBasicReview(extracted.text);
-  let aiFindings: typeof basicReview.findings = [];
-  let aiCompleted = false;
-  let aiProvider: string | null = null;
-  let aiModel: string | null = null;
-  let aiRejectedCount = 0;
-  let aiNote: string | null = null;
-
-  if (documentType === "tenancy") {
-    if (basicReview.findings.some((finding) => finding.ruleCode === "insufficient-readable-text")) {
-      aiNote = "AI-assisted review was skipped because there was not enough readable text.";
-    } else if (!isAiReviewConfigured()) {
-      aiNote = "AI-assisted review was not configured; only the basic checks were run.";
-    } else {
-      try {
-        const aiOutcome = await reviewWithAi({
-          title,
-          fileName,
-          pages: extracted.pages,
-          existingFindings: basicReview.findings,
-        });
-        aiFindings = aiOutcome.findings;
-        aiCompleted = true;
-        aiProvider = aiOutcome.provider;
-        aiModel = aiOutcome.model;
-        aiRejectedCount = aiOutcome.rejectedCount;
-      } catch (error) {
-        const code = error instanceof AiReviewError ? error.code : "request_failed";
-        aiNote =
-          code === "document_too_long"
-            ? "AI-assisted review was skipped because the document is too long; only the basic checks were run."
-            : "AI-assisted review could not be completed; only the basic checks were saved.";
-      }
-    }
-  }
-
-  const findings = [...basicReview.findings, ...aiFindings];
-  const engineVersion = aiCompleted
-    ? `${basicReview.engineVersion}+${AI_TENANCY_ENGINE_VERSION}/${AI_TENANCY_PROFILE_VERSION}@${aiProvider ?? "unknown-provider"}:${aiModel ?? "unknown-model"}`
-    : basicReview.engineVersion;
-  let summary = basicReview.summary;
-  if (aiCompleted) {
-    summary =
-      findings.length === 0
-        ? "Basic and AI-assisted review completed. No issues were detected by the checks that ran."
-        : `Basic and AI-assisted review completed with ${findings.length} potential ${findings.length === 1 ? "issue" : "issues"} to check.`;
-    if (aiRejectedCount > 0) {
-      summary +=
-        aiRejectedCount === 1
-          ? " 1 AI suggestion was discarded because its evidence could not be verified or it repeated an existing finding."
-          : ` ${aiRejectedCount} AI suggestions were discarded because their evidence could not be verified or they repeated existing findings.`;
-    }
-  } else if (aiNote) {
-    summary = `${basicReview.summary} ${aiNote}`;
-  }
+  const review = await buildDocumentReview({
+    text: extracted.text,
+    pages: extracted.pages,
+    title,
+    fileName,
+    documentType,
+  });
+  const findings = review.findings;
 
   const { data: reviewRow, error: reviewError } = await supabase
     .from("document_reviews")
     .insert({
       document_id: documentId,
-      engine_version: engineVersion,
-      summary,
+      engine_version: review.engineVersion,
+      summary: review.summary,
       finding_count: findings.length,
     })
     .select("id")
@@ -281,5 +242,102 @@ export async function setFindingDispositionAction(
   }
 
   revalidatePath(`/documents/${documentId}`);
+  return null;
+}
+
+/**
+ * Re-runs the basic and tenancy AI review for an existing uploaded document
+ * after its previous AI pass was skipped or failed. The original file is read
+ * from private storage; the browser does not send a new copy.
+ */
+export async function retryAiReviewAction(documentId: string): Promise<RetryAiReviewState> {
+  if (!isUuid(documentId)) return { error: "That document no longer exists." };
+  const { supabase } = await requireSession();
+  const document = await getDocument(supabase, documentId);
+  if (!document || document.source !== "uploaded") {
+    return { error: "That document no longer exists." };
+  }
+
+  const latestReview = await getLatestReview(supabase, documentId);
+  if (!latestReview || !aiReviewCanBeRetried(latestReview.summary)) {
+    return { error: "This document does not have an AI review to retry." };
+  }
+  if (!isAiReviewConfigured()) {
+    return { error: "AI-assisted review is not configured on this environment." };
+  }
+
+  const file = await getDocumentFile(supabase, documentId);
+  if (!file) return { error: "The uploaded original could not be found." };
+  if (file.mime_type !== PDF_MIME && file.mime_type !== DOCX_MIME) {
+    return { error: "The stored file type is not supported for AI review." };
+  }
+
+  const { data: blob, error: downloadError } = await supabase.storage
+    .from(DOCUMENT_BUCKET)
+    .download(file.storage_path);
+  if (downloadError || !blob) {
+    return { error: "The uploaded original could not be loaded." };
+  }
+
+  let extracted: Awaited<ReturnType<typeof extractDocumentText>>;
+  try {
+    extracted = await extractDocumentText(
+      Buffer.from(await blob.arrayBuffer()),
+      file.mime_type as SupportedDocumentMime
+    );
+  } catch (error) {
+    if (error instanceof DocumentExtractionError) return { error: error.message };
+    return { error: "The uploaded document could not be read again." };
+  }
+
+  const review = await buildDocumentReview({
+    text: extracted.text,
+    pages: extracted.pages,
+    title: document.title,
+    fileName: file.file_name,
+    documentType: "tenancy",
+  });
+  if (!review.aiCompleted) {
+    return { error: "AI-assisted review could not be completed. Please try again." };
+  }
+
+  const { data: reviewRow, error: reviewError } = await supabase
+    .from("document_reviews")
+    .insert({
+      document_id: documentId,
+      engine_version: review.engineVersion,
+      summary: review.summary,
+      finding_count: review.findings.length,
+    })
+    .select("id")
+    .single();
+  if (reviewError || !reviewRow) {
+    return { error: "Could not save the retried review. Please try again." };
+  }
+
+  if (review.findings.length > 0) {
+    const { error: findingsError } = await supabase.from("document_findings").insert(
+      review.findings.map((finding) => ({
+        review_id: reviewRow.id,
+        rule_code: finding.ruleCode,
+        category: finding.category,
+        severity: finding.severity,
+        title: finding.title,
+        explanation: finding.explanation,
+        evidence: finding.evidence,
+        evidence_location: finding.evidenceLocation,
+        suggestion: finding.suggestion,
+      }))
+    );
+    if (findingsError) {
+      return {
+        error:
+          "The retried review was created, but its findings could not be saved. Please upload the document again.",
+      };
+    }
+  }
+
+  revalidatePath(`/documents/${documentId}`);
+  revalidatePath("/documents");
   return null;
 }
