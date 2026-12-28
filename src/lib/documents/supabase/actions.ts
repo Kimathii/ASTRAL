@@ -22,6 +22,22 @@ function readCredentials(formData: FormData): { email: string; password: string 
   return { email: email.trim(), password };
 }
 
+async function getSiteOrigin(): Promise<string | null> {
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
+  if (configuredSiteUrl) return configuredSiteUrl;
+
+  const requestHeaders = await headers();
+  const requestOrigin = requestHeaders.get("origin");
+  if (requestOrigin) return requestOrigin;
+
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host");
+  if (!host) return null;
+  const protocol =
+    requestHeaders.get("x-forwarded-proto") ??
+    (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? "http" : "https");
+  return `${protocol}://${host}`;
+}
+
 export async function signInAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const creds = readCredentials(formData);
   if (!creds) return { error: "Enter your email and password." };
@@ -36,7 +52,12 @@ export async function signUpAction(_prev: AuthState, formData: FormData): Promis
   if (!creds) return { error: "Enter your email and a password." };
   if (creds.password.length < 8) return { error: "Use a password of at least 8 characters." };
   const supabase = await supabaseServer();
-  const { error } = await supabase.auth.signUp(creds);
+  const origin = await getSiteOrigin();
+  if (!origin) return { error: "Sign-up is not configured correctly. Please contact support." };
+  const { error } = await supabase.auth.signUp({
+    ...creds,
+    options: { emailRedirectTo: `${origin}/documents/auth/callback` },
+  });
   if (error) return { error: readableAuthError(error.message) };
   return { message: "Check your email for a confirmation link." };
 }
@@ -53,12 +74,7 @@ export async function signOutAction(): Promise<void> {
  */
 export async function signInWithGoogleAction(): Promise<void> {
   const supabase = await supabaseServer();
-  const requestHeaders = await headers();
-  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
-  const requestOrigin = requestHeaders.get("origin");
-  const host = requestHeaders.get("host");
-  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
-  const origin = configuredSiteUrl ?? requestOrigin ?? (host ? `${protocol}://${host}` : null);
+  const origin = await getSiteOrigin();
 
   if (!origin) redirect("/documents/signin?error=google_failed");
 

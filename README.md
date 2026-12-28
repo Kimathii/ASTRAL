@@ -58,6 +58,20 @@ approvals and e-signature are not part of this slice.
   **Retry AI-assisted review**. The retry re-reads the private original and saves
   a new combined review; the original file does not need to be uploaded again.
 
+### Email confirmation redirects
+
+Sign-up sends `emailRedirectTo` to `<NEXT_PUBLIC_SITE_URL>/documents/auth/callback`.
+In Supabase Authentication → URL Configuration, set the Site URL to the public app
+origin and add the callback under Redirect URLs:
+
+- `https://the-astral-demo.vercel.app/documents/auth/callback`
+- `http://localhost:3000/documents/auth/callback` for local development
+
+If a redirect URL is missing from the allow list, Supabase falls back to the Site
+URL—often still `http://localhost:3000`, which makes a production confirmation
+email point at localhost. Set `NEXT_PUBLIC_SITE_URL` to the production origin in
+Vercel and redeploy after changing it.
+
 ### Google sign-in
 
 The auth screens show **Continue with Google** only when Supabase reports that the
