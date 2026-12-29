@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId, useState } from "react";
 import { useFormStatus } from "react-dom";
 import {
   signInWithGoogleAction,
@@ -18,6 +18,36 @@ type Props = {
 
 const inputClass =
   "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-sm text-navy shadow-xs outline-none transition placeholder:text-slate/50 focus:border-blue/50 focus:ring-4 focus:ring-blue/10";
+
+function PasswordVisibilityIcon({ visible }: { visible: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="19"
+      height="19"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {visible ? (
+        <>
+          <path d="M10.733 5.076a10.7 10.7 0 0 1 1.267-.076c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639a17.1 17.1 0 0 1-1.672 2.821" />
+          <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+          <path d="M17.479 17.499a10.7 10.7 0 0 1-5.479 1.5c-4.638 0-8.573-3.007-9.964-7.178a1.01 1.01 0 0 1 0-.644 17.1 17.1 0 0 1 4.06-4.61" />
+          <path d="m2 2 20 20" />
+        </>
+      ) : (
+        <>
+          <path d="M2.036 12.322a1.01 1.01 0 0 1 0-.644C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 function GoogleMark() {
   return (
@@ -65,6 +95,8 @@ export function AuthForm({
   googleEnabled,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, null);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const passwordId = useId();
   const isSignup = autoComplete === "new-password";
 
   return (
@@ -103,21 +135,35 @@ export function AuthForm({
             className={inputClass}
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
-          Password
-          <input
-            name="password"
-            type="password"
-            required
-            minLength={8}
-            autoComplete={autoComplete}
-            placeholder={isSignup ? "At least 8 characters" : "Enter your password"}
-            className={inputClass}
-          />
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-navy">
+          <label htmlFor={passwordId}>Password</label>
+          <div className="relative">
+            <input
+              id={passwordId}
+              name="password"
+              type={passwordVisible ? "text" : "password"}
+              required
+              minLength={8}
+              autoComplete={autoComplete}
+              placeholder={isSignup ? "At least 8 characters" : "Enter your password"}
+              className={`${inputClass} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setPasswordVisible((visible) => !visible)}
+              aria-label={passwordVisible ? "Hide password" : "Show password"}
+              aria-pressed={passwordVisible}
+              aria-controls={passwordId}
+              title={passwordVisible ? "Hide password" : "Show password"}
+              className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate transition hover:bg-mist hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue/30"
+            >
+              <PasswordVisibilityIcon visible={passwordVisible} />
+            </button>
+          </div>
           {isSignup && (
             <span className="text-xs font-normal text-slate">Use at least 8 characters.</span>
           )}
-        </label>
+        </div>
 
         <button
           type="submit"
